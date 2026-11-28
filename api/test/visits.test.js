@@ -296,13 +296,19 @@ describe('visit routes', () => {
   });
 
   test('GET /me/score converts view totals to JSON numbers', async () => {
-    visitQueries.getUserScore.mockResolvedValue({ total_points: '125', visit_count: '3' });
+    visitQueries.getUserScore.mockResolvedValue({
+      total_points: '113', visit_count: '1', park_points: '50', hike_points: '20', activity_points: '8', wildlife_points: '35',
+    });
     const res = createResponse();
 
     await getUserScoreHandler({ userId: 8 }, res);
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ total_points: 125, visit_count: 3 });
+    expect(res.body).toEqual({
+      total_points: 113,
+      visit_count: 1,
+      breakdown: { parks: 50, hikes: 20, activities: 8, wildlife: 35 },
+    });
     expect(visitQueries.getUserScore).toHaveBeenCalledWith(8);
   });
 });

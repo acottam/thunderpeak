@@ -368,7 +368,7 @@ Needs a token. Returns one of the signed-in user's visits with everything logged
 
 `points_awarded` at the top is the park check-in award. `total_points` adds the park award and every item on the visit.
 
-### `GET /me/score` (Sprint 3 change)
+### `GET /me/score` (Sprint 3 change, Live once migration 002 is on Render)
 
 Adds a breakdown. The existing fields keep their names, so the current app keeps working.
 
