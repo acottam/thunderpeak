@@ -3,6 +3,7 @@ const { requireAuth } = require('../middleware/auth');
 const {
   createVisit, createVisitHike, createVisitActivity, getVisitDetails,
 } = require('../queries/visits');
+const { createSighting } = require('../queries/wildlife');
 
 const router = express.Router();
 const INVALID_VISIT_DATE = 'visited_date must be a date in the form YYYY-MM-DD and not in the future';
@@ -25,12 +26,6 @@ function validDate(value) {
 function toJsonInteger(value) {
   const number = Number(value);
   if (!Number.isSafeInteger(number)) throw new Error('Scored visit value is outside the safe integer range');
-  return number;
-}
-
-function toJsonNumber(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error('Visit points are not a finite number');
   return number;
 }
 
@@ -59,52 +54,87 @@ async function createVisitHandler(req, res) {
   }
 }
 
-async function createVisitHikeHandler(req, res) {
+// Log a wildlife sighting on one of the signed-in user's visits (docs/api.md, Logging against a visit).
+async function createSightingHandler(req, res) {
   const visitId = positiveInteger(req.params.id);
-  if (!visitId) return error(res, 400, 'visit id must be a positive integer');
-  const difficultyId = positiveInteger(req.body?.hike_difficulty_id);
-  if (!difficultyId) return error(res, 400, 'hike_difficulty_id must be a positive integer');
+  if (!visitId) return error(res, 400, 'Visit id must be a positive integer');
+
+  const animalId = positiveInteger(req.body?.animal_id);
+  if (!animalId) return error(res, 400, 'animal_id must be a positive integer');
+
   try {
-    const hike = await createVisitHike(req.userId, visitId, difficultyId);
-    if (hike.notFound) return error(res, 404, 'Visit not found');
-    if (hike.invalidDifficulty) return error(res, 400, 'hike_difficulty_id is not valid');
-    if (hike.duplicate) return error(res, 409, 'This hike difficulty is already recorded for the visit');
-    return res.status(201).json(hike);
+    const sighting = await createSighting(req.userId, visitId, animalId);
+    if (sighting.visitNotFound) return error(res, 404, 'Visit not found');
+    if (sighting.animalNotFound) return error(res, 404, 'Animal not found');
+    if (sighting.duplicate) return error(res, 409, 'That animal is already logged for this visit');
+
+    return res.status(201).json({
+      ...sighting,
+      points_awarded: toJsonInteger(sighting.points_awarded),
+    });
   } catch (err) {
-    console.error('Failed to record hike:', err.code || err.message);
-    return error(res, 503, 'Hike unavailable');
+    console.error('Failed to log sighting:', err.code || err.message);
+    return error(res, 503, 'Sightings unavailable');
   }
 }
 
-async function createVisitActivityHandler(req, res) {
-  const visitId = positiveInteger(req.params.id);
-  if (!visitId) return error(res, 400, 'visit id must be a positive integer');
-  const activityId = positiveInteger(req.body?.activity_id);
-  if (!activityId) return error(res, 400, 'activity_id must be a positive integer');
-  try {
-    const activity = await createVisitActivity(req.userId, visitId, activityId);
-    if (activity.notFound) return error(res, 404, 'Visit not found');
-    if (activity.invalidActivity) return error(res, 400, 'activity_id is not valid');
-    if (activity.unavailable) return error(res, 400, 'Activity is not available at this park');
-    if (activity.duplicate) return error(res, 409, 'This activity is already recorded for the visit');
-    return res.status(201).json(activity);
-  } catch (err) {
-    console.error('Failed to record activity:', err.code || err.message);
-    return error(res, 503, 'Activity unavailable');
-  }
+// Shared handler for hikes and activities logged against a visit (docs/api.md, Logging against a visit).
+function logItemHandler({ field, record, label, unavailable }) {
+  return async (req, res) => {
+    const visitId = positiveInteger(req.params.id);
+    if (!visitId) return error(res, 400, 'Visit id must be a positive integer');
+
+    const itemId = positiveInteger(req.body?.[field]);
+    if (!itemId) return error(res, 400, `${field} must be a positive integer`);
+
+    try {
+      const item = await record(req.userId, visitId, itemId);
+      if (item.visitNotFound) return error(res, 404, 'Visit not found');
+      if (item.itemNotFound) return error(res, 404, `${label} not found`);
+      if (item.duplicate) return error(res, 409, `That ${label.toLowerCase()} is already logged for this visit`);
+
+      return res.status(201).json({ ...item, points_awarded: toJsonInteger(item.points_awarded) });
+    } catch (err) {
+      console.error(`Failed to log ${label.toLowerCase()}:`, err.code || err.message);
+      return error(res, 503, unavailable);
+    }
+  };
 }
 
+const createVisitHikeHandler = logItemHandler({
+  field: 'hike_difficulty_id', record: createVisitHike, label: 'Hike difficulty', unavailable: 'Hike unavailable',
+});
+const createVisitActivityHandler = logItemHandler({
+  field: 'activity_id', record: createVisitActivity, label: 'Activity', unavailable: 'Activity unavailable',
+});
+
+// One of the signed-in user's visits with everything logged against it, scored by the
+// migration 002 views. Another user's visit returns 404, like a missing one.
 async function getVisitHandler(req, res) {
   const visitId = positiveInteger(req.params.id);
-  if (!visitId) return error(res, 400, 'visit id must be a positive integer');
+  if (!visitId) return error(res, 400, 'Visit id must be a positive integer');
+
   try {
     const visit = await getVisitDetails(req.userId, visitId);
     if (!visit) return error(res, 404, 'Visit not found');
+
+    const items = (list) => list.map((item) => ({ ...item, points_awarded: toJsonInteger(item.points_awarded) }));
+    const hikes = items(visit.hikes);
+    const activities = items(visit.activities);
+    const sightings = items(visit.sightings);
+    const pointsAwarded = toJsonInteger(visit.points_awarded);
+    const sum = (list) => list.reduce((total, item) => total + item.points_awarded, 0);
+
     return res.json({
-      ...visit,
-      visit_points: toJsonNumber(visit.visit_points),
-      activity_points: toJsonNumber(visit.activity_points),
-      total_points: toJsonNumber(visit.total_points),
+      id: visit.id,
+      park_id: visit.park_id,
+      park_name: visit.park_name,
+      visited_date: visit.visited_date,
+      points_awarded: pointsAwarded,
+      hikes,
+      activities,
+      sightings,
+      total_points: pointsAwarded + sum(hikes) + sum(activities) + sum(sightings),
     });
   } catch (err) {
     console.error('Failed to fetch visit:', err.code || err.message);
@@ -116,8 +146,9 @@ router.post('/', requireAuth, createVisitHandler);
 router.get('/:id', requireAuth, getVisitHandler);
 router.post('/:id/hikes', requireAuth, createVisitHikeHandler);
 router.post('/:id/activities', requireAuth, createVisitActivityHandler);
+router.post('/:id/sightings', requireAuth, createSightingHandler);
 
 module.exports = router;
 module.exports.handlers = {
-  createVisitHandler, createVisitHikeHandler, createVisitActivityHandler, getVisitHandler,
+  createVisitHandler, createVisitHikeHandler, createVisitActivityHandler, getVisitHandler, createSightingHandler,
 };

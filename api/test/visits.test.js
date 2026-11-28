@@ -104,19 +104,22 @@ describe('visit routes', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  test('POST /visits/:id/hikes records a valid hike difficulty', async () => {
-    visitQueries.createVisitHike.mockResolvedValue({ id: 6, visit_id: 12, hike_difficulty_id: 2 });
+  test('POST /visits/:id/hikes returns the hike with its name and award', async () => {
+    visitQueries.createVisitHike.mockResolvedValue({
+      id: 31, visit_id: 12, hike_difficulty_id: 3, name: 'Hard', points_awarded: '20',
+    });
     const res = createResponse();
-    await createVisitHikeHandler({ userId: 8, params: { id: '12' }, body: { hike_difficulty_id: 2 } }, res);
+    await createVisitHikeHandler({ userId: 8, params: { id: '12' }, body: { hike_difficulty_id: 3 } }, res);
     expect(res.statusCode).toBe(201);
-    expect(res.body).toEqual({ id: 6, visit_id: 12, hike_difficulty_id: 2 });
-    expect(visitQueries.createVisitHike).toHaveBeenCalledWith(8, 12, 2);
+    expect(res.body).toEqual({ id: 31, visit_id: 12, hike_difficulty_id: 3, name: 'Hard', points_awarded: 20 });
+    expect(visitQueries.createVisitHike).toHaveBeenCalledWith(8, 12, 3);
   });
 
   test.each([
-    [{ id: 'bad', body: { hike_difficulty_id: 2 } }, 'visit id must be a positive integer'],
+    [{ id: 'bad', body: { hike_difficulty_id: 2 } }, 'Visit id must be a positive integer'],
     [{ id: '12', body: { hike_difficulty_id: 0 } }, 'hike_difficulty_id must be a positive integer'],
-  ])('POST /visits/:id/hikes validates input', async (input, message) => {
+    [{ id: '12', body: {} }, 'hike_difficulty_id must be a positive integer'],
+  ])('POST /visits/:id/hikes validates input %j', async (input, message) => {
     const res = createResponse();
     await createVisitHikeHandler({ userId: 8, params: { id: input.id }, body: input.body }, res);
     expect(res.statusCode).toBe(400);
@@ -124,74 +127,96 @@ describe('visit routes', () => {
     expect(visitQueries.createVisitHike).not.toHaveBeenCalled();
   });
 
-  test('POST /visits/:id/activities records a valid park activity', async () => {
+  test.each([
+    [{ visitNotFound: true }, 404, 'Visit not found'],
+    [{ itemNotFound: true }, 404, 'Hike difficulty not found'],
+    [{ duplicate: true }, 409, 'That hike difficulty is already logged for this visit'],
+  ])('POST /visits/:id/hikes maps %j to %i', async (result, status, message) => {
+    visitQueries.createVisitHike.mockResolvedValue(result);
+    const res = createResponse();
+    await createVisitHikeHandler({ userId: 8, params: { id: '12' }, body: { hike_difficulty_id: 3 } }, res);
+    expect(res.statusCode).toBe(status);
+    expect(res.body).toEqual({ status: 'error', message });
+  });
+
+  test('POST /visits/:id/activities returns the activity with its name and award', async () => {
     visitQueries.createVisitActivity.mockResolvedValue({
-      id: 7, visit_id: 12, activity_id: 2, activity_name: 'Photography', points: 3,
+      id: 9, visit_id: 12, activity_id: 2, name: 'Camping', points_awarded: '8',
     });
     const res = createResponse();
-    await createVisitActivityHandler({
-      userId: 8, params: { id: '12' }, body: { activity_id: 2 },
-    }, res);
+    await createVisitActivityHandler({ userId: 8, params: { id: '12' }, body: { activity_id: 2 } }, res);
     expect(res.statusCode).toBe(201);
-    expect(res.body).toEqual({
-      id: 7, visit_id: 12, activity_id: 2, activity_name: 'Photography', points: 3,
-    });
+    expect(res.body).toEqual({ id: 9, visit_id: 12, activity_id: 2, name: 'Camping', points_awarded: 8 });
     expect(visitQueries.createVisitActivity).toHaveBeenCalledWith(8, 12, 2);
   });
 
   test.each([
-    [{ id: 'bad', body: { activity_id: 2 } }, 'visit id must be a positive integer'],
+    [{ id: 'bad', body: { activity_id: 2 } }, 'Visit id must be a positive integer'],
     [{ id: '12', body: { activity_id: 0 } }, 'activity_id must be a positive integer'],
-  ])('POST /visits/:id/activities validates input', async (input, message) => {
+  ])('POST /visits/:id/activities validates input %j', async (input, message) => {
     const res = createResponse();
-    await createVisitActivityHandler({
-      userId: 8, params: { id: input.id }, body: input.body,
-    }, res);
+    await createVisitActivityHandler({ userId: 8, params: { id: input.id }, body: input.body }, res);
     expect(res.statusCode).toBe(400);
     expect(res.body.message).toBe(message);
     expect(visitQueries.createVisitActivity).not.toHaveBeenCalled();
   });
 
   test.each([
-    [{ notFound: true }, 404, 'Visit not found'],
-    [{ invalidActivity: true }, 400, 'activity_id is not valid'],
-    [{ unavailable: true }, 400, 'Activity is not available at this park'],
-    [{ duplicate: true }, 409, 'This activity is already recorded for the visit'],
-  ])('POST /visits/:id/activities handles query result %j', async (result, status, message) => {
+    [{ visitNotFound: true }, 404, 'Visit not found'],
+    [{ itemNotFound: true }, 404, 'Activity not found'],
+    [{ duplicate: true }, 409, 'That activity is already logged for this visit'],
+  ])('POST /visits/:id/activities maps %j to %i', async (result, status, message) => {
     visitQueries.createVisitActivity.mockResolvedValue(result);
     const res = createResponse();
-    await createVisitActivityHandler({
-      userId: 8, params: { id: '12' }, body: { activity_id: 2 },
-    }, res);
+    await createVisitActivityHandler({ userId: 8, params: { id: '12' }, body: { activity_id: 2 } }, res);
     expect(res.statusCode).toBe(status);
-    expect(res.body.message).toBe(message);
+    expect(res.body).toEqual({ status: 'error', message });
   });
 
-  test('GET /visits/:id returns the visit activities and point totals', async () => {
+  test('POST /visits/:id/hikes and /activities return 503 on database errors', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    visitQueries.createVisitHike.mockRejectedValue(new Error('down'));
+    visitQueries.createVisitActivity.mockRejectedValue(new Error('down'));
+    const hikeRes = createResponse();
+    const activityRes = createResponse();
+    await createVisitHikeHandler({ userId: 8, params: { id: '12' }, body: { hike_difficulty_id: 3 } }, hikeRes);
+    await createVisitActivityHandler({ userId: 8, params: { id: '12' }, body: { activity_id: 2 } }, activityRes);
+    expect(hikeRes.body).toEqual({ status: 'error', message: 'Hike unavailable' });
+    expect(activityRes.body).toEqual({ status: 'error', message: 'Activity unavailable' });
+    console.error.mockRestore();
+  });
+
+  test('GET /visits/:id returns separate scored lists and the total', async () => {
     visitQueries.getVisitDetails.mockResolvedValue({
       id: 12,
-      park_id: 3,
-      park_name: 'Zion National Park',
+      park_id: 1,
+      park_name: 'Yellowstone National Park',
       visited_date: '2026-11-21',
-      visit_points: '50',
-      activities: [
-        { type: 'hike', name: 'Moderate', points: 10 },
-        { type: 'activity', name: 'Camping', points: 8 },
-        { type: 'wildlife', name: 'Gray Wolf', points: 35 },
+      points_awarded: '50',
+      hikes: [{ id: 31, hike_difficulty_id: 3, name: 'Hard', points_awarded: 20 }],
+      activities: [{ id: 9, activity_id: 2, name: 'Camping', points_awarded: 8 }],
+      sightings: [
+        { id: 44, animal_id: 2, name: 'Grizzly Bear', points_awarded: 35 },
+        { id: 45, animal_id: 6, name: 'Moose', points_awarded: 0 },
       ],
-      activity_points: '53',
-      total_points: '103',
     });
     const res = createResponse();
     await getVisitHandler({ userId: 8, params: { id: '12' } }, res);
     expect(res.statusCode).toBe(200);
-    expect(res.body.visit_points).toBe(50);
-    expect(res.body.activity_points).toBe(53);
-    expect(res.body.total_points).toBe(103);
-    expect(res.body.activities).toHaveLength(3);
-    expect(res.body.activities.map((activity) => activity.type)).toEqual([
-      'hike', 'activity', 'wildlife',
-    ]);
+    expect(res.body).toEqual({
+      id: 12,
+      park_id: 1,
+      park_name: 'Yellowstone National Park',
+      visited_date: '2026-11-21',
+      points_awarded: 50,
+      hikes: [{ id: 31, hike_difficulty_id: 3, name: 'Hard', points_awarded: 20 }],
+      activities: [{ id: 9, activity_id: 2, name: 'Camping', points_awarded: 8 }],
+      sightings: [
+        { id: 44, animal_id: 2, name: 'Grizzly Bear', points_awarded: 35 },
+        { id: 45, animal_id: 6, name: 'Moose', points_awarded: 0 },
+      ],
+      total_points: 113,
+    });
     expect(visitQueries.getVisitDetails).toHaveBeenCalledWith(8, 12);
   });
 
@@ -199,6 +224,7 @@ describe('visit routes', () => {
     const invalidRes = createResponse();
     await getVisitHandler({ userId: 8, params: { id: 'bad' } }, invalidRes);
     expect(invalidRes.statusCode).toBe(400);
+    expect(invalidRes.body.message).toBe('Visit id must be a positive integer');
     expect(visitQueries.getVisitDetails).not.toHaveBeenCalled();
 
     visitQueries.getVisitDetails.mockResolvedValue(null);
