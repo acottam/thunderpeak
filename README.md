@@ -122,6 +122,23 @@ cd api
 npm run test:database
 ```
 
+#### Sprint 3 database update
+
+For an existing database with the Sprint 2 migration, run `npm run migrate:activity-scoring` from `api/`. This creates the hike, activity and wildlife scoring views and adds a breakdown to `user_scores`. It can be run again safely. New databases get both scoring migrations through `npm run migrate`.
+
+The update requires each activity to appear at most once per visit. If duplicate rows already exist, the migration fails and rolls back; review the duplicates before deciding how to resolve them:
+
+```sql
+SELECT visit_id, activity_id, COUNT(*)
+FROM visit_activities
+GROUP BY visit_id, activity_id
+HAVING COUNT(*) > 1;
+```
+
+The existing reference seed already supplies hike difficulties, activities and animals. Do not rerun it on an existing database: its inserts are not idempotent. Verify the reference data before using scoring. Back up the shared database and coordinate with the team before applying a migration there.
+
+Hikes and activities score once per user, park, date and difficulty or activity, even if there are multiple check-ins that day. Wildlife scores once per user, park and species per rolling 12 months. Awards are calculated from the current reference values and visit dates, so corrections or backdated visits can change previous scores. Each category is aggregated separately in `user_scores`.
+
 #### Login secret
 
 Sign-up and sign-in need a secret in `api/.env` to sign login tokens. `.env.example` leaves it empty, so set your own:
@@ -159,6 +176,14 @@ Scan the QR code with the Expo Go app on your phone, or press `w` to open it in 
 iOS Simulator needs Xcode and Android Emulator needs Android Studio, but neither is required.
 The app uses the live API (https://thunderpeak-api.onrender.com) by default, because a phone cannot reach `localhost`. To use your own API instead, start Expo with your computer's local network address, for example `EXPO_PUBLIC_API_URL=http://192.168.1.20:3000 npm start` (phone and computer on the same Wi-Fi).
 
+## Web Version
+
+The app also runs in a browser at https://thunderpeak-web.onrender.com.
+
+- It is a Render Static Site built from `mobile/` (`npx expo export --platform web`) and uses the live API.
+- Every merge to `main` that changes `mobile/` redeploys it.
+- Sign-in is saved in the browser's local storage, so a reload stays signed in until the 7-day token expires or you sign out. On a shared computer, sign out when you finish.
+
 ## Live API
 
 The API runs on Render at https://thunderpeak-api.onrender.com (check `/health` and `/health/db`).
@@ -170,7 +195,7 @@ Endpoint reference with request and response examples: [docs/api.md](docs/api.md
 - The team database is hosted on Render and is not open to outside connections. If you need access, ask Adam in the private Teams channel. Never post a connection string anywhere public.
 - Render's free database expires on 2026-12-14.
 - Login needs a `JWT_SECRET` environment variable on the Render service. Without it the API still runs, but `/auth` and `/me` answer 503.
-- Login rate limiting (10 failed sign-ins per IP per 15 minutes) needs `TRUST_PROXY` on Render, the number of proxies in front of the app. Until it is set, the limiter is off and the API logs a warning. To check a value: set `TRUST_PROXY=1`, send 11 wrong sign-ins from your computer (you should get 429), then try one from a phone on cellular data. If the phone also gets 429, everyone shares one bucket, so try `TRUST_PROXY=2`.
+- Login rate limiting (10 failed sign-ins per IP per 15 minutes) needs two settings on Render: `TRUST_PROXY=1` and `CLIENT_IP_HEADER=cf-connecting-ip`. Render sits behind Cloudflare, so with `TRUST_PROXY` alone every visitor coming through the same Cloudflare edge shares one limit. Cloudflare sets `CF-Connecting-IP` to the visitor's real IP and visitors can't forge it, so the limit applies per visitor. Without `TRUST_PROXY` the limiter is off and the API logs a warning. Never set `CLIENT_IP_HEADER` locally or on a host without Cloudflare, because there anyone could send the header themselves.
 
 ## Team Workflow
 
