@@ -85,15 +85,19 @@ async function getUserParkStatus(userId, parkId) {
   return result.rows[0];
 }
 
-// Return aggregate totals from user_scores, including zeroes for a new account.
+// Return aggregate totals and the per-category breakdown from user_scores (migration 002),
+// including zeroes for a new account.
 async function getUserScore(userId) {
   const result = await pool.query(
-    `SELECT total_points, visit_count
+    `SELECT total_points, visit_count,
+            park_points, hike_points, activity_points, wildlife_points
      FROM user_scores
      WHERE user_id = $1`,
     [userId],
   );
-  return result.rows[0] || { total_points: 0, visit_count: 0 };
+  return result.rows[0] || {
+    total_points: 0, visit_count: 0, park_points: 0, hike_points: 0, activity_points: 0, wildlife_points: 0,
+  };
 }
 
 // Check park existence separately so an unvisited park still gets a status response.

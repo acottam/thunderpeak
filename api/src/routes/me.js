@@ -86,6 +86,12 @@ async function getUserScoreHandler(req, res) {
     return res.json({
       total_points: toJsonInteger(score.total_points),
       visit_count: toJsonInteger(score.visit_count),
+      breakdown: {
+        parks: toJsonInteger(score.park_points),
+        hikes: toJsonInteger(score.hike_points),
+        activities: toJsonInteger(score.activity_points),
+        wildlife: toJsonInteger(score.wildlife_points),
+      },
     });
   } catch (err) {
     console.error('Failed to fetch score:', err.code || err.message);
