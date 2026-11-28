@@ -1,6 +1,8 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
-const { createVisit } = require('../queries/visits');
+const {
+  createVisit, createVisitHike, createVisitActivity, getVisitDetails,
+} = require('../queries/visits');
 const { createSighting } = require('../queries/wildlife');
 
 const router = express.Router();
@@ -76,8 +78,77 @@ async function createSightingHandler(req, res) {
   }
 }
 
+// Shared handler for hikes and activities logged against a visit (docs/api.md, Logging against a visit).
+function logItemHandler({ field, record, label, unavailable }) {
+  return async (req, res) => {
+    const visitId = positiveInteger(req.params.id);
+    if (!visitId) return error(res, 400, 'Visit id must be a positive integer');
+
+    const itemId = positiveInteger(req.body?.[field]);
+    if (!itemId) return error(res, 400, `${field} must be a positive integer`);
+
+    try {
+      const item = await record(req.userId, visitId, itemId);
+      if (item.visitNotFound) return error(res, 404, 'Visit not found');
+      if (item.itemNotFound) return error(res, 404, `${label} not found`);
+      if (item.duplicate) return error(res, 409, `That ${label.toLowerCase()} is already logged for this visit`);
+
+      return res.status(201).json({ ...item, points_awarded: toJsonInteger(item.points_awarded) });
+    } catch (err) {
+      console.error(`Failed to log ${label.toLowerCase()}:`, err.code || err.message);
+      return error(res, 503, unavailable);
+    }
+  };
+}
+
+const createVisitHikeHandler = logItemHandler({
+  field: 'hike_difficulty_id', record: createVisitHike, label: 'Hike difficulty', unavailable: 'Hike unavailable',
+});
+const createVisitActivityHandler = logItemHandler({
+  field: 'activity_id', record: createVisitActivity, label: 'Activity', unavailable: 'Activity unavailable',
+});
+
+// One of the signed-in user's visits with everything logged against it, scored by the
+// migration 002 views. Another user's visit returns 404, like a missing one.
+async function getVisitHandler(req, res) {
+  const visitId = positiveInteger(req.params.id);
+  if (!visitId) return error(res, 400, 'Visit id must be a positive integer');
+
+  try {
+    const visit = await getVisitDetails(req.userId, visitId);
+    if (!visit) return error(res, 404, 'Visit not found');
+
+    const items = (list) => list.map((item) => ({ ...item, points_awarded: toJsonInteger(item.points_awarded) }));
+    const hikes = items(visit.hikes);
+    const activities = items(visit.activities);
+    const sightings = items(visit.sightings);
+    const pointsAwarded = toJsonInteger(visit.points_awarded);
+    const sum = (list) => list.reduce((total, item) => total + item.points_awarded, 0);
+
+    return res.json({
+      id: visit.id,
+      park_id: visit.park_id,
+      park_name: visit.park_name,
+      visited_date: visit.visited_date,
+      points_awarded: pointsAwarded,
+      hikes,
+      activities,
+      sightings,
+      total_points: pointsAwarded + sum(hikes) + sum(activities) + sum(sightings),
+    });
+  } catch (err) {
+    console.error('Failed to fetch visit:', err.code || err.message);
+    return error(res, 503, 'Visit unavailable');
+  }
+}
+
 router.post('/', requireAuth, createVisitHandler);
+router.get('/:id', requireAuth, getVisitHandler);
+router.post('/:id/hikes', requireAuth, createVisitHikeHandler);
+router.post('/:id/activities', requireAuth, createVisitActivityHandler);
 router.post('/:id/sightings', requireAuth, createSightingHandler);
 
 module.exports = router;
-module.exports.handlers = { createVisitHandler, createSightingHandler };
+module.exports.handlers = {
+  createVisitHandler, createVisitHikeHandler, createVisitActivityHandler, getVisitHandler, createSightingHandler,
+};
