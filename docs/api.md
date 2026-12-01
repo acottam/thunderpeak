@@ -382,6 +382,106 @@ Adds a breakdown. The existing fields keep their names, so the current app keeps
 
 The leaderboard query on `user_scores` stays the same and ranks on the new `total_points`.
 
+## Leaderboard (Proposed, Sprint 4 enhancement)
+
+Drafted Nov 30 for Sprint 4 planning. Owners: Adam (API), Godwin (Jest tests), Arlin (ranking database test) and Aruzhan (screen).
+
+The project plan's Leaderboards enhancement covers global, friends, and park or region rankings. Sprint 4 builds **global** and **by park**. Friends would need a friends feature first, so it's not in this sprint.
+
+### `GET /leaderboard`
+
+Public. Add `?park_id=1` for one park, and `?limit=` for the number of entries (default 20, 1 to 100).
+
+If the request sends a token, the response also includes `me`, the signed-in user's own row, even when they're outside the top entries. Without a token, `me` is `null`. A bad or expired token returns 401, the same as other signed-in requests.
+
+```json
+{
+  "scope": "global",
+  "park_id": null,
+  "park_name": null,
+  "entries": [
+    { "rank": 1, "username": "ada", "total_points": 245, "visit_count": 4 },
+    { "rank": 2, "username": "grace", "total_points": 113, "visit_count": 1 },
+    { "rank": 2, "username": "linus", "total_points": 113, "visit_count": 2 },
+    { "rank": 4, "username": "alan", "total_points": 50, "visit_count": 1 }
+  ],
+  "me": { "rank": 2, "username": "grace", "total_points": 113, "visit_count": 1 }
+}
+```
+
+With `?park_id=1`, `scope` is `"park"` and `park_id` and `park_name` are filled in.
+
+| Rule | Detail |
+|---|---|
+| Global points | `total_points` from `user_scores`: park check-ins, hikes, activities and wildlife |
+| Park points | Everything earned at that park: its check-ins, plus the hikes, activities and sightings on those visits. `visit_count` counts check-ins at that park. |
+| Ties | Equal points share a rank, and the next rank skips (1, 2, 2, 4). Tied rows are sorted by username. |
+| Who appears | Only users with more than 0 points. A signed-in user with 0 points gets `"me": { "rank": null, ... "total_points": 0 }`. |
+| Privacy | Only usernames and totals are shown, never user ids or visit details |
+
+| Status | Message |
+|---|---|
+| 400 | `park_id must be a positive integer`, or `limit must be an integer from 1 to 100` |
+| 401 | `Sign in required` (a token was sent but is invalid or expired) |
+| 404 | `Park not found` |
+| 503 | `Leaderboard unavailable` |
+
+### Ranking queries
+
+Global (no database change needed, it ranks the `user_scores` view):
+
+```sql
+WITH ranked AS (
+  SELECT user_id, username, total_points::int AS total_points, visit_count::int AS visit_count,
+         RANK() OVER (ORDER BY total_points DESC)::int AS rank
+  FROM user_scores
+  WHERE total_points > 0
+)
+SELECT rank, username, total_points, visit_count
+FROM ranked
+ORDER BY rank, username
+LIMIT $1;
+```
+
+By park, totalling each scoring view at that park:
+
+```sql
+WITH park_points AS (
+  SELECT user_id, points_awarded, 1 AS is_visit FROM scored_visits WHERE park_id = $1
+  UNION ALL SELECT user_id, points_awarded, 0 FROM scored_hikes WHERE park_id = $1
+  UNION ALL SELECT user_id, points_awarded, 0 FROM scored_activities WHERE park_id = $1
+  UNION ALL SELECT user_id, points_awarded, 0 FROM scored_sightings WHERE park_id = $1
+), totals AS (
+  SELECT user_id, SUM(points_awarded)::int AS total_points, SUM(is_visit)::int AS visit_count
+  FROM park_points
+  GROUP BY user_id
+), ranked AS (
+  SELECT t.user_id, u.username, t.total_points, t.visit_count,
+         RANK() OVER (ORDER BY t.total_points DESC)::int AS rank
+  FROM totals t
+  JOIN users u ON u.id = t.user_id
+  WHERE t.total_points > 0
+)
+SELECT rank, username, total_points, visit_count
+FROM ranked
+ORDER BY rank, username
+LIMIT $2;
+```
+
+For `me`, run the same `ranked` step and select `WHERE user_id = $n` without the limit.
+
+Both queries were checked on a local database with test data: ties shared rank 2, a user with 0 points was left out, and the park ranking counted a Hard hike at that park (50 + 20 = 70).
+
+### Leaderboard screen (owner: Aruzhan)
+
+| Element | Behavior |
+|---|---|
+| Entry point | A "Leaderboard" link on My Score, and a "Park leaderboard" link on each park's detail screen |
+| List | Rank, username and points for the top 20. The signed-in user's row is highlighted. |
+| Your rank | If you're outside the top 20, show your row below the list from `me` |
+| Empty state | "No one has scored here yet. Check in to be the first." |
+| Signed out | The list still loads. Show "Sign in to see your rank" in place of your row. |
+
 ## Try it
 
 ```bash
