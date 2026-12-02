@@ -134,6 +134,62 @@ test('activity scoring migration', async (t) => {
         ['2024-02-29', 42], ['2025-02-27', 0], ['2025-02-28', 42],
       ]);
     });
+
+    await t.test('ranks combined category totals with ties and excludes zero scores', async () => {
+      await client.query(`INSERT INTO users (username, password_hash) VALUES
+        ('rank_leader', 'disabled'), ('rank_tie_a', 'disabled'),
+        ('rank_tie_b', 'disabled'), ('rank_fourth', 'disabled'), ('rank_zero', 'disabled')`);
+      await client.query("INSERT INTO parks (name, point_value) VALUES ('Ranking Park', 50)");
+      await client.query(`
+        INSERT INTO visits (user_id, park_id, visited_date)
+        SELECT u.id, p.id, DATE '2024-01-01'
+        FROM users u CROSS JOIN parks p
+        WHERE u.username IN ('rank_leader', 'rank_tie_a', 'rank_tie_b', 'rank_fourth')
+          AND p.name = 'Ranking Park'
+      `);
+      await client.query(`
+        INSERT INTO visit_hikes (visit_id, hike_difficulty_id)
+        SELECT v.id, d.id FROM visits v
+        JOIN users u ON u.id = v.user_id
+        JOIN hike_difficulties d ON d.name = 'Hard'
+        WHERE u.username IN ('rank_leader', 'rank_tie_a', 'rank_tie_b')
+      `);
+      await client.query(`
+        INSERT INTO visit_activities (visit_id, activity_id)
+        SELECT v.id, a.id FROM visits v
+        JOIN users u ON u.id = v.user_id
+        JOIN activities a ON a.name = 'Camping'
+        WHERE u.username = 'rank_leader'
+      `);
+      await client.query(`
+        INSERT INTO visit_animal_sightings (visit_id, animal_id)
+        SELECT v.id, a.id FROM visits v
+        JOIN users u ON u.id = v.user_id
+        JOIN animals a ON a.name = 'Grizzly Bear'
+        WHERE u.username = 'rank_leader'
+      `);
+
+      // Earlier tests change this value; keep the ranking fixture independent.
+      await client.query("UPDATE animals SET base_points = 10 WHERE name = 'Grizzly Bear'");
+      const { rows } = await client.query(`
+        WITH ranked AS (
+          SELECT username, total_points::int AS total_points, visit_count::int AS visit_count,
+            park_points::int AS park_points, hike_points::int AS hike_points,
+            activity_points::int AS activity_points, wildlife_points::int AS wildlife_points,
+            RANK() OVER (ORDER BY total_points DESC)::int AS rank
+          FROM user_scores
+          WHERE username IN ('rank_leader', 'rank_tie_a', 'rank_tie_b', 'rank_fourth', 'rank_zero')
+            AND total_points > 0
+        )
+        SELECT * FROM ranked ORDER BY rank, username
+      `);
+      assert.deepEqual(rows, [
+        { username: 'rank_leader', total_points: 113, visit_count: 1, park_points: 50, hike_points: 20, activity_points: 8, wildlife_points: 35, rank: 1 },
+        { username: 'rank_tie_a', total_points: 70, visit_count: 1, park_points: 50, hike_points: 20, activity_points: 0, wildlife_points: 0, rank: 2 },
+        { username: 'rank_tie_b', total_points: 70, visit_count: 1, park_points: 50, hike_points: 20, activity_points: 0, wildlife_points: 0, rank: 2 },
+        { username: 'rank_fourth', total_points: 50, visit_count: 1, park_points: 50, hike_points: 0, activity_points: 0, wildlife_points: 0, rank: 4 },
+      ]);
+    });
   } finally {
     await client.query('ROLLBACK');
     await client.end();
