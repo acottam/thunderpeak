@@ -143,11 +143,13 @@ The full table, view and scoring reference is in [docs/database.md](docs/databas
 
 #### Back up and restore PostgreSQL
 
-The Render database was recreated on November 30. Confirm the current instance and connection details with Adam; an older URL or backup may refer to the previous instance. Free Render databases do not have managed backups. See [Render's recovery and backup documentation](https://render.com/docs/postgresql-backups) for current plan details.
+The Render database was recreated on November 30. Check with Adam for the current connection details before starting; an older URL or backup may point to the previous database. Render's free databases don't include managed backups. See [Render's backup documentation](https://render.com/docs/postgresql-backups) for more details.
 
-The following is a general manual backup procedure, not a record of the November 30 move. Coordinate with the team before accessing the shared database. Use PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at least as new as the source server; restore to a compatible PostgreSQL version. For external Render access, obtain the connection details privately and temporarily allow only your IP if needed. Remove that rule afterward. Do not share credentials or commit backups: they can contain user data and password hashes.
+These are general steps for a manual backup; we haven't confirmed the exact steps Adam used for the November 30 move. Let the team know before accessing the shared database. You'll need PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at least as new as the source server, and a compatible PostgreSQL version for the restore.
 
-In PowerShell, set the source connection details without entering a password in a command or URL. Use a private path outside the repository and a new filename:
+Get the Render connection details privately. If external access needs an IP rule, allow only your IP and remove the rule when you're done. Keep credentials and backups out of the repo; backups can contain user data and password hashes.
+
+In PowerShell, enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
 
 ```powershell
 $env:PGHOST = Read-Host 'Source host'
@@ -163,9 +165,9 @@ pg_restore --list "$backup" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Backup archive could not be read.' }
 ```
 
-Configure authentication privately, for example with a protected [PostgreSQL password file](https://www.postgresql.org/docs/current/libpq-pgpass.html), before running these commands. `PGSSLMODE=require` encrypts the connection but does not by itself verify the server identity; use `verify-full` with a trusted CA when available. Archive listing checks the format, not a complete restore.
+Before running these commands, set up authentication privately, such as with a protected [PostgreSQL password file](https://www.postgresql.org/docs/current/libpq-pgpass.html). `PGSSLMODE=require` encrypts the connection but doesn't verify the server's identity on its own; use `verify-full` with a trusted CA when available. Listing the archive checks that it can be read, but doesn't prove it can be restored.
 
-To verify a backup, restore it into a **new, empty, isolated** database, never on top of a database containing important data. Change the connection variables above to the test target (use its appropriate SSL setting), then run:
+To check the backup, restore it into a **new, empty, isolated** database—not one with important data. Change the connection variables above to point to that test database, including the appropriate SSL setting, then run:
 
 ```powershell
 pg_restore --exit-on-error --no-owner --no-acl --no-password --dbname="$env:PGDATABASE" "$backup"
@@ -174,7 +176,7 @@ psql --no-password --dbname="$env:PGDATABASE" -c "SELECT count(*) FROM parks"
 if ($LASTEXITCODE -ne 0) { throw 'Restore verification query failed.' }
 ```
 
-Check expected tables and data as well as a representative scoring query before relying on a backup. A dump reflects one point in time and does not include cluster-wide roles; restore access and ownership must be arranged separately. Clear the connection environment variables when finished and keep the backup private:
+Check the expected tables and data, and try a scoring query before relying on the backup. A dump only captures the database at the time it was made and doesn't include cluster-wide roles, so access and ownership need to be set up separately. When you're done, clear the connection variables and keep the backup private:
 
 ```powershell
 Remove-Item Env:\PGHOST, Env:\PGPORT, Env:\PGUSER, Env:\PGDATABASE, Env:\PGSSLMODE
