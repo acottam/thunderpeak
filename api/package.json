@@ -10,6 +10,7 @@
     "migrate:park-scoring": "node scripts/apply-park-scoring.js",
     "migrate:activity-scoring": "node scripts/apply-activity-scoring.js",
     "import:parks": "node scripts/import-parks.js",
+    "smoke": "node scripts/smoke.js",
     "test": "jest",
     "test:database": "node --test tests/score.database.js tests/activity-score.database.js",
     "lint": "eslint ."

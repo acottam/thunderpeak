@@ -190,6 +190,8 @@ The API runs on Render at https://thunderpeak-api.onrender.com (check `/health` 
 
 Endpoint reference with request and response examples: [docs/api.md](docs/api.md).
 
+Run an end-to-end API smoke check from `api/` by setting `API_URL` to the target API and running `npm run smoke`. It creates a fresh test account, check-in, hike, activity and wildlife sighting, then checks the recorded awards, visit total and `/me/score` breakdown against the reference point values. The generated account and records remain in that API database. Set `SMOKE_USERNAME` and `SMOKE_PASSWORD` to use explicit credentials instead.
+
 - It uses Render's free plan and goes to sleep after 15 minutes without traffic. The first request afterward takes about a minute.
 - Every merge to `main` deploys automatically.
 - The team database is hosted on Render and is not open to outside connections. If you need access, ask Adam in the private Teams channel. Never post a connection string anywhere public.
