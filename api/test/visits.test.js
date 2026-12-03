@@ -234,6 +234,38 @@ describe('visit routes', () => {
     expect(missingRes.body.message).toBe('Visit not found');
   });
 
+  test('GET /visits/:id returns 503 when visit details cannot be fetched', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    visitQueries.getVisitDetails.mockRejectedValue(new Error('database unavailable'));
+    const res = createResponse();
+
+    await getVisitHandler({ userId: 8, params: { id: '12' } }, res);
+
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ status: 'error', message: 'Visit unavailable' });
+    expect(visitQueries.getVisitDetails).toHaveBeenCalledWith(8, 12);
+  });
+
+  test('GET /visits/:id returns 503 when a scored value is outside the safe integer range', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    visitQueries.getVisitDetails.mockResolvedValue({
+      id: 12,
+      park_id: 1,
+      park_name: 'Yellowstone National Park',
+      visited_date: '2026-11-21',
+      points_awarded: String(Number.MAX_SAFE_INTEGER + 1),
+      hikes: [],
+      activities: [],
+      sightings: [],
+    });
+    const res = createResponse();
+
+    await getVisitHandler({ userId: 8, params: { id: '12' } }, res);
+
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ status: 'error', message: 'Visit unavailable' });
+  });
+
   test('GET /me/visits filters by park and converts awarded points to a number', async () => {
     visitQueries.getUserVisits.mockResolvedValue([{
       id: 12,
