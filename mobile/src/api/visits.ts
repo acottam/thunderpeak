@@ -45,8 +45,9 @@ export function fetchParkStatus(authFetch: AuthFetch, parkId: number): Promise<P
   return authFetch<ParkStatus>(`/me/parks/${parkId}`);
 }
 
-export function fetchMyVisits(authFetch: AuthFetch): Promise<Visit[]> {
-  return authFetch<Visit[]>('/me/visits');
+// Newest first. With parkId, only the visits to that park.
+export function fetchMyVisits(authFetch: AuthFetch, parkId?: number): Promise<Visit[]> {
+  return authFetch<Visit[]>(parkId ? `/me/visits?park_id=${parkId}` : '/me/visits');
 }
 
 export function fetchMyScore(authFetch: AuthFetch): Promise<Score> {
