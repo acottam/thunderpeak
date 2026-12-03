@@ -79,7 +79,7 @@ A visit starts with a check-in. Activities, hikes and sightings are attached to 
 ```
 
 - Data: `GET /parks/:id`. Activities will come from `parks_activities`; wildlife list is a suggestion only.
-- Buttons show "Coming in a later sprint" until those flows exist.
+- "Log activity" and "Add sighting" open those screens for the newest check-in at the park. Before the first check-in they are hidden.
 - Unknown id shows a "Park not found" screen.
 
 ## 3. Check-in (wireframe)

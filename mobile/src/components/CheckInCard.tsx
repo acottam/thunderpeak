@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { checkIn, fetchParkStatus, type CheckIn, type ParkStatus } from '@/api/visits';
+import { checkIn, fetchMyVisits, fetchParkStatus, type CheckIn, type ParkStatus } from '@/api/visits';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, radius, spacing } from '@/theme';
 import { formatDate, formatPoints } from '@/utils/format';
@@ -20,16 +20,19 @@ export function CheckInCard({ parkId, parkPoints }: { parkId: number; parkPoints
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CheckIn | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The newest check-in here, which "Log activity" and "Add sighting" attach to.
+  const [latestVisitId, setLatestVisitId] = useState<number | null>(null);
 
   // Load the status whenever the screen comes into view, so it is fresh after signing in.
   useFocusEffect(
     useCallback(() => {
       if (!signedIn) return;
       let active = true;
-      fetchParkStatus(authFetch, parkId).then(
-        (s) => {
+      Promise.all([fetchParkStatus(authFetch, parkId), fetchMyVisits(authFetch, parkId)]).then(
+        ([s, visits]) => {
           if (!active) return;
           setParkStatus(s);
+          setLatestVisitId(visits[0]?.id ?? null);
           setStatusError(null);
         },
         (e: unknown) => {
@@ -59,7 +62,9 @@ export function CheckInCard({ parkId, parkPoints }: { parkId: number; parkPoints
     setError(null);
     setResult(null);
     try {
-      setResult(await checkIn(authFetch, parkId));
+      const visit = await checkIn(authFetch, parkId);
+      setResult(visit);
+      setLatestVisitId(visit.id);
       // Refresh the status line; the check-in itself already succeeded.
       try {
         setParkStatus(await fetchParkStatus(authFetch, parkId));
@@ -124,6 +129,58 @@ export function CheckInCard({ parkId, parkPoints }: { parkId: number; parkPoints
           </Pressable>
         </View>
       ) : null}
+
+      {parkStatus || result ? (
+        <VisitActions
+          visitId={latestVisitId}
+          justCheckedIn={result !== null}
+          lastVisitedDate={parkStatus?.last_visited_date}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// Log activity / Add sighting for the newest check-in at this park.
+function VisitActions({
+  visitId,
+  justCheckedIn,
+  lastVisitedDate,
+}: {
+  visitId: number | null;
+  justCheckedIn: boolean;
+  lastVisitedDate: string | null | undefined;
+}) {
+  if (!visitId) {
+    return <Text style={styles.muted}>Check in first, then log hikes, activities and wildlife for your visit.</Text>;
+  }
+  const params = { id: String(visitId) };
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Text style={styles.muted}>
+        {justCheckedIn
+          ? 'Add what you did on this visit:'
+          : `Add to your visit on ${formatDate(lastVisitedDate)}:`}
+      </Text>
+      <View style={styles.actionRow}>
+        <Pressable
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+          onPress={() => router.push({ pathname: '/visits/[id]/activity', params })}
+          accessibilityRole="button"
+        >
+          <Text style={styles.secondaryButtonText}>Log activity</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+          onPress={() => router.push({ pathname: '/visits/[id]/wildlife', params })}
+          accessibilityRole="button"
+        >
+          <Text style={styles.secondaryButtonText}>Add sighting</Text>
+        </Pressable>
+      </View>
+      <Pressable onPress={() => router.push({ pathname: '/visits/[id]', params })} accessibilityRole="link">
+        <Text style={styles.link}>View this visit</Text>
+      </Pressable>
     </View>
   );
 }
@@ -188,4 +245,14 @@ const styles = StyleSheet.create({
   result: { backgroundColor: colors.chip, borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
   resultTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
   link: { color: colors.primary, fontWeight: '700', marginTop: spacing.xs },
+  actionRow: { flexDirection: 'row', gap: spacing.md },
+  secondaryButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+  },
+  secondaryButtonText: { color: colors.primary, fontWeight: '700' },
 });

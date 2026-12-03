@@ -35,8 +35,11 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ title: 'Park Catalog', headerRight: () => <AccountButton /> }} />
         <Stack.Screen name="parks/[id]" options={{ title: 'Park' }} />
         <Stack.Screen name="score" options={{ title: 'My Score' }} />
+        <Stack.Screen name="visits/[id]/index" options={{ title: 'Visit' }} />
+        <Stack.Screen name="visits/[id]/activity" options={{ title: 'Log activity' }} />
+        <Stack.Screen name="visits/[id]/wildlife" options={{ title: 'Add sighting' }} />
         <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
-        <Stack.Screen name="login"options={{ title: 'Sign in', presentation: 'modal' }} />
+        <Stack.Screen name="login" options={{ title: 'Sign in', presentation: 'modal' }} />
       </Stack>
     </AuthProvider>
   );
