@@ -108,6 +108,13 @@ export default function ScoreScreen() {
           ) : null}
 
           {error ? <Text style={styles.error}>Could not refresh: {error}</Text> : null}
+          <Pressable
+            style={({ pressed }) => [styles.secondaryButton, pressed && { opacity: 0.7 }]}
+            onPress={() => router.push('/leaderboard')}
+            accessibilityRole="link"
+          >
+            <Text style={styles.secondaryButtonText}>Leaderboard</Text>
+          </Pressable>
           <Text style={styles.sectionTitle}>Visit history</Text>
         </View>
       }

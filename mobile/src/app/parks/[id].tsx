@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
@@ -89,6 +89,15 @@ export default function ParkDetailScreen() {
 
       <CheckInCard parkId={park.id} parkPoints={points} />
 
+      <Pressable
+        style={({ pressed }) => [styles.leaderboardLink, pressed && { opacity: 0.7 }]}
+        onPress={() => router.push({ pathname: '/leaderboard', params: { park_id: String(park.id) } })}
+        accessibilityRole="link"
+      >
+        <Text style={styles.leaderboardLinkText}>Park leaderboard</Text>
+        <Text style={styles.leaderboardChevron}>›</Text>
+      </Pressable>
+
       {park.description ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About</Text>
@@ -114,6 +123,18 @@ const styles = StyleSheet.create({
   hero: { height: 180, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   heroLetter: { color: '#fff', fontSize: 72, fontWeight: '800' },
   section: { gap: spacing.sm },
+  leaderboardLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+  },
+  leaderboardLinkText: { fontSize: 15, fontWeight: '700', color: colors.primary },
+  leaderboardChevron: { fontSize: 22, color: colors.textMuted },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   title: { fontSize: 24, fontWeight: '800', color: colors.text },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
