@@ -16,4 +16,15 @@ function requireAuth(req, res, next) {
   return next();
 }
 
-module.exports = { requireAuth };
+// For public routes that show extra detail to a signed-in user (the leaderboard's `me` row).
+// No Authorization header: continue with req.userId = null. A header that is present but
+// bad or expired still gets 401, the same as requireAuth, so the app knows to sign in again.
+function optionalAuth(req, res, next) {
+  if (!req.get('Authorization')) {
+    req.userId = null;
+    return next();
+  }
+  return requireAuth(req, res, next);
+}
+
+module.exports = { requireAuth, optionalAuth };

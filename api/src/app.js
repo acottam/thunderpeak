@@ -7,6 +7,7 @@ const authRouter = require('./routes/auth');
 const meRouter = require('./routes/me');
 const animalsRouter = require('./routes/animals');
 const { hikeDifficultiesRouter, activitiesRouter } = require('./routes/lookups');
+const leaderboardRouter = require('./routes/leaderboard');
 
 const app = express();
 // Number of proxies in front of the app (Render sits behind its own). Needed for per-visitor rate limits.
@@ -22,6 +23,8 @@ app.use('/animals', animalsRouter);
 // Hike difficulty and activity lists for the Log Activity screen.
 app.use('/hike-difficulties', hikeDifficultiesRouter);
 app.use('/activities', activitiesRouter);
+// Global and per-park rankings.
+app.use('/leaderboard', leaderboardRouter);
 // Sign up, sign in and the signed-in user.
 app.use('/auth', authRouter);
 app.use('/me', meRouter);
