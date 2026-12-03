@@ -143,11 +143,11 @@ The full table, view and scoring reference is in [docs/database.md](docs/databas
 
 #### Back up and restore PostgreSQL
 
-The Render database was recreated on November 30. Check with Adam for the current connection details before starting; an older URL or backup may point to the previous database. Render's free databases don't include managed backups. See [Render's backup documentation](https://render.com/docs/postgresql-backups) for more details.
+Render's free databases don't include managed backups, so make a manual backup when needed. See [Render's backup documentation](https://render.com/docs/postgresql-backups) for more details.
 
-These are general steps for a manual backup; we haven't confirmed the exact steps Adam used for the November 30 move. Let the team know before accessing the shared database. You'll need PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at least as new as the source server, and a compatible PostgreSQL version for the restore.
+You'll need PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at least as new as the source server, and a compatible PostgreSQL version for the restore. Find the current connection details on the database's Render dashboard.
 
-Get the Render connection details privately. If external access needs an IP rule, allow only your IP and remove the rule when you're done. Keep credentials and backups out of the repo; backups can contain user data and password hashes.
+If external access needs an IP rule, allow only your IP and remove the rule when you're done. Keep credentials and backups out of the repo; backups can contain user data and password hashes.
 
 In PowerShell, enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
 
