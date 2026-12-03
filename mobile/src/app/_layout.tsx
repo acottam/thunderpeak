@@ -1,8 +1,24 @@
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, Text } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { colors } from '@/theme';
+
+const headerLinkText = { color: colors.primaryText, fontWeight: '700' } as const;
+
+// Always visible from the home page, signed in or not, so people can find the rankings.
+function LeaderboardButton() {
+  return (
+    <Pressable
+      onPress={() => router.push('/leaderboard')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Leaderboard"
+    >
+      <Text style={headerLinkText}>🏆 Leaderboard</Text>
+    </Pressable>
+  );
+}
 
 function AccountButton() {
   const { status, user } = useAuth();
@@ -15,8 +31,19 @@ function AccountButton() {
       accessibilityRole="button"
       accessibilityLabel={signedIn ? `My score, signed in as ${user.username}` : 'Sign in'}
     >
-      <Text style={{ color: colors.primaryText, fontWeight: '700' }}>{signedIn ? 'My score' : 'Sign in'}</Text>
+      <Text style={headerLinkText}>{signedIn ? 'My score' : 'Sign in'}</Text>
     </Pressable>
+  );
+}
+
+// Home page header actions: the leaderboard and the account button. Native headers already
+// leave a right margin; the web header doesn't, so add one there.
+function HomeHeaderActions() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingRight: Platform.OS === 'web' ? 16 : 0 }}>
+      <LeaderboardButton />
+      <AccountButton />
+    </View>
   );
 }
 
@@ -32,7 +59,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Park Catalog', headerRight: () => <AccountButton /> }} />
+        <Stack.Screen name="index" options={{ title: 'Park Catalog', headerRight: () => <HomeHeaderActions /> }} />
         <Stack.Screen name="parks/[id]" options={{ title: 'Park' }} />
         <Stack.Screen name="score" options={{ title: 'My Score' }} />
         <Stack.Screen name="visits/[id]/index" options={{ title: 'Visit' }} />
