@@ -139,6 +139,49 @@ The existing reference seed already supplies hike difficulties, activities and a
 
 Hikes and activities score once per user, park, date and difficulty or activity, even if there are multiple check-ins that day. Wildlife scores once per user, park and species per rolling 12 months. Awards are calculated from the current reference values and visit dates, so corrections or backdated visits can change previous scores. Each category is aggregated separately in `user_scores`.
 
+The full table, view and scoring reference is in [docs/database.md](docs/database.md).
+
+#### Back up and restore PostgreSQL
+
+Render's free databases don't include managed backups, so make a manual backup when needed. See [Render's backup documentation](https://render.com/docs/postgresql-backups) for more details.
+
+You'll need PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at least as new as the source server, and a compatible PostgreSQL version for the restore. Find the current connection details on the database's Render dashboard.
+
+If external access needs an IP rule, allow only your IP and remove the rule when you're done. Keep credentials and backups out of the repo; backups can contain user data and password hashes.
+
+In PowerShell, enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
+
+```powershell
+$env:PGHOST = Read-Host 'Source host'
+$env:PGPORT = Read-Host 'Source port'
+$env:PGUSER = Read-Host 'Source user'
+$env:PGDATABASE = Read-Host 'Source database'
+$env:PGSSLMODE = 'require'
+$backup = Read-Host 'New backup file path outside the repository'
+if (Test-Path -LiteralPath $backup) { throw 'Backup file already exists; choose a new path.' }
+pg_dump --format=custom --no-owner --no-acl --no-password --file="$backup"
+if ($LASTEXITCODE -ne 0) { throw 'Backup failed; do not use the incomplete file.' }
+pg_restore --list "$backup" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Backup archive could not be read.' }
+```
+
+Before running these commands, set up authentication privately, such as with a protected [PostgreSQL password file](https://www.postgresql.org/docs/current/libpq-pgpass.html). `PGSSLMODE=require` encrypts the connection but doesn't verify the server's identity on its own; use `verify-full` with a trusted CA when available. Listing the archive checks that it can be read, but doesn't prove it can be restored.
+
+To check the backup, restore it into a **new, empty, isolated** database—not one with important data. Change the connection variables above to point to that test database, including the appropriate SSL setting, then run:
+
+```powershell
+pg_restore --exit-on-error --no-owner --no-acl --no-password --dbname="$env:PGDATABASE" "$backup"
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed; inspect the error before continuing.' }
+psql --no-password --dbname="$env:PGDATABASE" -c "SELECT count(*) FROM parks"
+if ($LASTEXITCODE -ne 0) { throw 'Restore verification query failed.' }
+```
+
+Check the expected tables and data, and try a scoring query before relying on the backup. A dump only captures the database at the time it was made and doesn't include cluster-wide roles, so access and ownership need to be set up separately. When you're done, clear the connection variables and keep the backup private:
+
+```powershell
+Remove-Item Env:\PGHOST, Env:\PGPORT, Env:\PGUSER, Env:\PGDATABASE, Env:\PGSSLMODE
+```
+
 #### Login secret
 
 Sign-up and sign-in need a secret in `api/.env` to sign login tokens. `.env.example` leaves it empty, so set your own:

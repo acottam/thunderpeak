@@ -14,7 +14,7 @@ This schedule assigns catalogue points for a recorded park visit. The importer s
 
 ## Activity point values
 
-These values come from `api/seed.sql` and are stored in the reference tables. A visit earns the listed points for each recorded entry.
+These values come from `api/seed.sql` and are stored in the reference tables. Recorded entries are scored according to the repeat rules below.
 
 ### Hikes
 
@@ -24,7 +24,7 @@ These values come from `api/seed.sql` and are stored in the reference tables. A 
 | Moderate | 10 |
 | Hard | 20 |
 
-A visit can record one hike at each difficulty level.
+A visit can record one hike at each difficulty level. The same difficulty scores once per user, park and date across repeat check-ins.
 
 ### Activities
 
@@ -41,11 +41,11 @@ A visit can record one hike at each difficulty level.
 | Horseback Riding | 7 |
 | Fishing | 6 |
 
-An activity can be recorded only when it is listed as available for the visit's park.
+Any activity may currently be recorded at any park. The same activity scores once per user, park and date across repeat check-ins. Camping does not record nights.
 
 ### Wildlife sightings
 
-Wildlife points are `base_points × rarity_multiplier`. The calculation can produce fractional values.
+Wildlife points are `ROUND(base_points × rarity_multiplier)` using PostgreSQL numeric rounding.
 
 | Animal | Base points | Multiplier | Points |
 | --- | ---: | ---: | ---: |
@@ -57,23 +57,23 @@ Wildlife points are `base_points × rarity_multiplier`. The calculation can prod
 | Moose | 8 | 2.5 | 20 |
 | Black Bear | 7 | 2.0 | 14 |
 | Elk | 7 | 2.0 | 14 |
-| Mule Deer | 6 | 1.8 | 10.8 |
-| Coyote | 6 | 1.8 | 10.8 |
-| White-tailed Deer | 5 | 1.5 | 7.5 |
-| Pronghorn | 5 | 1.5 | 7.5 |
-| Bobcat | 6 | 1.7 | 10.2 |
+| Mule Deer | 6 | 1.8 | 11 |
+| Coyote | 6 | 1.8 | 11 |
+| White-tailed Deer | 5 | 1.5 | 8 |
+| Pronghorn | 5 | 1.5 | 8 |
+| Bobcat | 6 | 1.7 | 10 |
 | Squirrel | 2 | 1.0 | 2 |
 | Rabbit | 2 | 1.0 | 2 |
-| Raven | 3 | 1.2 | 3.6 |
-| Hawk | 5 | 1.5 | 7.5 |
+| Raven | 3 | 1.2 | 4 |
+| Hawk | 5 | 1.5 | 8 |
 | Blue Jay | 2 | 1.0 | 2 |
-| Turkey Vulture | 3 | 1.2 | 3.6 |
+| Turkey Vulture | 3 | 1.2 | 4 |
 
-Each species can be recorded once per visit.
+Each species can be recorded once per visit and earns points once per user, park and species in a rolling 12 months.
 
 ## Visit total
 
-`GET /visits/:id` reports the check-in's eligible park points as `visit_points`, the sum of recorded hikes, activities, and sightings as `activity_points`, and their sum as `total_points`. The `user_scores` leaderboard still counts park check-in points only; these activity points are currently visit-detail totals, not leaderboard points.
+`GET /visits/:id` reports the check-in's eligible park points as `points_awarded`, plus the hikes, activities and sightings and their combined `total_points`. The `user_scores` view includes all four categories in leaderboard totals.
 
 ## Assignment rules
 
