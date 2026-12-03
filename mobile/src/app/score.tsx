@@ -114,7 +114,7 @@ export default function ScoreScreen() {
       renderItem={({ item }) => (
         <Pressable
           style={({ pressed }) => [styles.visit, pressed && { opacity: 0.7 }]}
-          onPress={() => router.push({ pathname: '/parks/[id]', params: { id: String(item.park_id) } })}
+          onPress={() => router.push({ pathname: '/visits/[id]', params: { id: String(item.id) } })}
           accessibilityRole="link"
           accessibilityLabel={`${item.park_name}, ${formatDate(item.visited_date)}, ${formatPoints(item.points_awarded)}`}
         >
@@ -127,6 +127,7 @@ export default function ScoreScreen() {
           <Text style={item.points_awarded > 0 ? styles.points : styles.zero}>
             {item.points_awarded > 0 ? `+${formatPoints(item.points_awarded)}` : '0 pts'}
           </Text>
+          <Text style={styles.chevron}>›</Text>
         </Pressable>
       )}
       ListEmptyComponent={
@@ -201,6 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   zero: { color: colors.textMuted, fontWeight: '600' },
+  chevron: { fontSize: 22, color: colors.textMuted },
   muted: { fontSize: 14, color: colors.textMuted },
   error: { fontSize: 13, color: colors.danger },
   empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },

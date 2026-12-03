@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { bannerColor, designationOf, fetchPark, formatStates, getCachedPark, pointsFor, shortName } from '@/api/parks';
 import { CheckInCard } from '@/components/CheckInCard';
@@ -55,8 +55,6 @@ export default function ParkDetailScreen() {
   }
 
   const points = pointsFor(park);
-  // Logging activities and sightings comes in the next PR; these buttons are placeholders.
-  const comingSoon = (what: string) => Alert.alert(what, 'Coming soon.');
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -95,15 +93,6 @@ export default function ParkDetailScreen() {
           <Text style={styles.body}>{park.description}</Text>
         </View>
       ) : null}
-
-      <View style={styles.secondaryRow}>
-        <Pressable style={styles.secondaryButton} onPress={() => comingSoon('Log activity')} accessibilityRole="button">
-          <Text style={styles.secondaryButtonText}>Log activity</Text>
-        </Pressable>
-        <Pressable style={styles.secondaryButton} onPress={() => comingSoon('Add sighting')} accessibilityRole="button">
-          <Text style={styles.secondaryButtonText}>Add sighting</Text>
-        </Pressable>
-      </View>
     </ScrollView>
   );
 }
@@ -119,14 +108,4 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   body: { fontSize: 15, lineHeight: 22, color: colors.text },
   muted: { fontSize: 14, color: colors.textMuted },
-  secondaryRow: { flexDirection: 'row', gap: spacing.md },
-  secondaryButton: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  secondaryButtonText: { color: colors.primary, fontWeight: '700' },
 });
