@@ -1,5 +1,8 @@
-# thunderpeak
-Thunderpeak — a gamified National Park adventure app
+# Thunderpeak
+
+**Explore the Parks. Score the Wild. Summit the Ranks.**
+
+Thunderpeak is a gamified app for U.S. National Parks and Monuments. You check in at parks, log hikes, camping and other activities, record wildlife sightings, and earn points for each. Your score, visit history and rank on a leaderboard show how far you've explored. It runs on iPhone and Android with Expo, and in a web browser.
 
 ## Favorite Quotes
 
@@ -11,13 +14,70 @@ Thunderpeak — a gamified National Park adventure app
 
 > "The mountains are calling, and I must go." — Aruzhan Abilmazhin
 
+## Try It
+
+| What | Where |
+|---|---|
+| Web app | https://thunderpeak-web.onrender.com |
+| API | https://thunderpeak-api.onrender.com (`/health` and `/health/db` show its status) |
+| Phone | Run the app with Expo Go (see [Run the mobile app](#4-run-the-mobile-app)) |
+
+The app runs on Render's free plan, so the first request after a quiet period can take about a minute while the server wakes up. Sign up for your own account in the app. Grader login details are in the project submission worksheet, not in this repository.
+
+## Features
+
+| Requirement | Type | Status | What you can do |
+|---|---|---|---|
+| Park Catalog | Core | Complete | Browse 149 National Parks and Monuments from the National Park Service API, each with its point value. Search by name or state, and filter parks and monuments. |
+| Park Check-In | Core | Complete | Check in at a park to earn its points (15 to 75). A repeat check-in within 12 months is saved but scores 0. |
+| Activity Logging | Core | Complete | Log hikes by difficulty (Easy 5, Moderate 10, Hard 20) and activities such as camping (8), fishing (6) or photography (3) on a visit |
+| Wildlife Sighting Log | Core | Complete | Search 19 animals and log a sighting. Points come from rarity (for example Grizzly Bear 35, Bald Eagle 20), once per species per park every 12 months. |
+| Score & History | Core | Complete | See your total with a breakdown by parks, hikes, activities and wildlife, and open any visit to see everything logged on it |
+| Leaderboards | Enhancement | Complete (global and by park) | Compare totals with everyone, or for one park. Ties share a rank, and your own row is highlighted. A friends leaderboard isn't built. |
+| Badges & Rank Tiers | Enhancement | Not started | |
+| GPS + Photo Verification | Enhancement | Not started | |
+| Offline Capture & Sync | Enhancement | Not started | |
+
+Accounts use a username and password. Passwords are hashed with scrypt, and the app keeps a signed 7-day token. Full scoring rules are in [docs/park-monument-point-values.md](docs/park-monument-point-values.md) and [docs/database.md](docs/database.md).
+
+## How It Works
+
+```
+ React Native app (Expo)       Node.js + Express API          PostgreSQL
+ iPhone, Android and web  -->  REST, JSON, signed tokens  -->  tables + scoring views
+                                         |
+                                         v
+                             National Park Service API (park data import)
+```
+
+| Layer | Technology | Notes |
+|---|---|---|
+| App | React Native with Expo and Expo Router, TypeScript | One codebase for iPhone, Android and the web version |
+| API | Node.js, Express 5 | Validates input, checks the signed-in user and reads scores from the database |
+| Database | PostgreSQL 17 | Scoring lives in SQL views (`scored_visits`, `scored_hikes`, `scored_activities`, `scored_sightings` and `user_scores`), so points can't be faked by the app |
+| Hosting | Render | API (web service), web app (static site) and database. Every merge to `main` deploys. |
+| Quality | Jest, Node test runner, ESLint, GitHub Actions | Lint, tests and type-check on every pull request. `main` requires a pull request, an approval and passing checks. |
+
+## Team
+
+| Member | Main contributions |
+|---|---|
+| Adam Robert Cottam (lead) | Project setup, login and tokens, rate limiting, leaderboard API, CI, Render hosting and the web version |
+| Arlin Parker Jones | Database design, scoring views and migrations, database tests and docs, demo data |
+| Godwin Obi Bassey | NPS park import, visit, hike and activity endpoints, API tests and the live smoke test |
+| Aruzhan Abilmazhin | Wireframes and every app screen: catalog, park, login, check-in, Log Activity, Wildlife, visit, My Score and Leaderboard |
+
 ## Project Structure
 
 | Folder | What it is |
 |---|---|
-| `mobile/` | React Native app (Expo, TypeScript) |
-| `api/` | Node.js and Express REST API |
+| `mobile/` | React Native app. Screens are in `src/app/` (Expo Router), API calls in `src/api/`, shared parts in `src/components/`. |
+| `api/` | Express API. Routes in `src/routes/`, SQL in `src/queries/`, login in `src/auth/` and `src/middleware/`. |
+| `api/migrations/` | Scoring migrations 001 (parks and visits) and 002 (hikes, activities and wildlife) |
+| `api/test/`, `api/__tests__/`, `api/tests/` | Jest tests, and database tests in `tests/` |
+| `docs/` | API reference, database and scoring reference, point values, login design and wireframes |
 | `docker-compose.yml` | Local PostgreSQL for development |
+| `.github/workflows/ci.yml` | Lint, test and type-check on every pull request |
 
 ## Getting Started
 
@@ -96,15 +156,22 @@ Running it a second time on the same database fails on the seed step. To start o
 
 Check it works: open http://localhost:3000/health (API) and http://localhost:3000/health/db (database).
 
-#### Run API tests
+#### Run the tests
 
-From the `api` directory, run `npm test`. The park route tests cover catalogue and detail responses, invalid or missing IDs, and database errors. They mock database calls, so PostgreSQL does not need to be running.
+| Command (from `api/`) | What it checks | Needs |
+|---|---|---|
+| `npm test` | 124 Jest tests: every route's responses, validation, errors, login, rate limits, scoring responses and leaderboard ranking. Database calls are mocked. | Nothing else running |
+| `npm run test:database` | 19 tests of the scoring migrations and views: repeat visits, the 12-month boundary, backdated entries and rankings | `TEST_DATABASE_URL` set to a disposable PostgreSQL database |
+| `npm run smoke` | End to end against a running API: signs up, checks in, logs a hike, activity and sighting, then checks every award and the score | `API_URL` set to the API to test (see [Smoke test](#smoke-test)) |
+| `npm run lint` | ESLint | Nothing |
 
-#### Sprint 2 database update
+In `mobile/`, run `npm run lint` and `npm run typecheck`.
+
+#### Updating an existing database: migration 001 (parks and visits)
 
 For an existing database already loaded with the Sprint 1 schema, run `npm run migrate:park-scoring` from `api/`. This adds the park catalogue fields and scoring views without rerunning the reference seed. It can be run again safely. New databases get the same update through `npm run migrate`.
 
-The migration leaves existing park point values empty; Godwin's import will populate them. Until then, visits to those parks score zero, and their totals update when a value is added. Do not reset a shared database to apply the update. Confirm the target database and arrange a backup before applying it on Render.
+The migration leaves existing park point values empty until `npm run import:parks` fills them (see NPS API key below). Until then, visits to those parks score zero, and their totals update when a value is added. Do not reset a shared database to apply the update. Confirm the target database and arrange a backup before applying it on Render.
 
 For local or disposable test databases only, `api/sample-visits.sql` creates sample parks, users and visits. After applying the migration, load it with `psql` against the local test database, for example:
 
@@ -122,7 +189,7 @@ cd api
 npm run test:database
 ```
 
-#### Sprint 3 database update
+#### Updating an existing database: migration 002 (hikes, activities and wildlife)
 
 For an existing database with the Sprint 2 migration, run `npm run migrate:activity-scoring` from `api/`. This creates the hike, activity and wildlife scoring views and adds a breakdown to `user_scores`. It can be run again safely. New databases get both scoring migrations through `npm run migrate`.
 
@@ -233,14 +300,36 @@ The API runs on Render at https://thunderpeak-api.onrender.com (check `/health` 
 
 Endpoint reference with request and response examples: [docs/api.md](docs/api.md).
 
-Run an end-to-end API smoke check from `api/` by setting `API_URL` to the target API and running `npm run smoke`. It creates a fresh test account, check-in, hike, activity and wildlife sighting, then checks the recorded awards, visit total and `/me/score` breakdown against the reference point values. The generated account and records remain in that API database. Set `SMOKE_USERNAME` and `SMOKE_PASSWORD` to use explicit credentials instead.
-
 - It uses Render's free plan and goes to sleep after 15 minutes without traffic. The first request afterward takes about a minute.
 - Every merge to `main` deploys automatically.
 - The team database is hosted on Render and is not open to outside connections. If you need access, ask Adam in the private Teams channel. Never post a connection string anywhere public.
 - Render's free database was recreated on 2026-11-30 and expires on 2026-12-31. Free databases last 30 days and have no backups, so Adam keeps a backup outside the repo.
 - Login needs a `JWT_SECRET` environment variable on the Render service. Without it the API still runs, but `/auth` and `/me` answer 503.
 - Login rate limiting (10 failed sign-ins per IP per 15 minutes) needs two settings on Render: `TRUST_PROXY=1` and `CLIENT_IP_HEADER=cf-connecting-ip`. Render sits behind Cloudflare, so with `TRUST_PROXY` alone every visitor coming through the same Cloudflare edge shares one limit. Cloudflare sets `CF-Connecting-IP` to the visitor's real IP and visitors can't forge it, so the limit applies per visitor. Without `TRUST_PROXY` the limiter is off and the API logs a warning. Never set `CLIENT_IP_HEADER` locally or on a host without Cloudflare, because there anyone could send the header themselves.
+
+### Smoke test
+
+Run an end-to-end API smoke check from `api/` by setting `API_URL` to the target API and running `npm run smoke`. It creates a fresh test account, check-in, hike, activity and wildlife sighting, then checks the recorded awards, visit total and `/me/score` breakdown against the reference point values. The generated account and records remain in that API database. Set `SMOKE_USERNAME` and `SMOKE_PASSWORD` to use explicit credentials instead. Each run adds a new account to the live leaderboard, so prefer a local API unless you're checking a deploy.
+
+## Known Limits
+
+| Limit | Notes |
+|---|---|
+| Not built | Badges and rank tiers, GPS and photo verification, offline capture, a friends leaderboard |
+| Scoped down (team decision, Nov 27) | Camping scores once per visit with no night count, and each hike difficulty counts once per visit |
+| Accounts | No password change or reset, and no account deletion |
+| Free hosting | The API sleeps after 15 minutes idle, and the free database expires Dec 31, 2026 |
+| Public leaderboard | Usernames and totals are visible to anyone |
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [docs/api.md](docs/api.md) | Every endpoint with requests, responses and errors |
+| [docs/database.md](docs/database.md) | Tables, views and scoring rules |
+| [docs/park-monument-point-values.md](docs/park-monument-point-values.md) | Point values for parks, hikes, activities and wildlife |
+| [docs/login-approach.md](docs/login-approach.md) | Why username, password and signed tokens |
+| [docs/wireframes.md](docs/wireframes.md) | Screen wireframes and flow |
 
 ## Team Workflow
 

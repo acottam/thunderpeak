@@ -265,7 +265,7 @@ PostgreSQL returns these totals and counts as `bigint`; the Node PostgreSQL driv
 
 The same applies to `latitude` and `longitude` (PostgreSQL `NUMERIC`), which the driver also returns as strings. The API returns all of these as JSON numbers, which is what the mobile app's types expect. Dates are returned as `YYYY-MM-DD` strings.
 
-## Hikes, Activities and Wildlife (Proposed, Sprint 3)
+## Hikes, Activities and Wildlife (Live, Sprint 3)
 
 Agreed Nov 27. Owners: Arlin (migration 002 and scoring views), Godwin (hike and activity endpoints), Adam (animal and sighting endpoints) and Aruzhan (screens).
 
@@ -368,7 +368,7 @@ Needs a token. Returns one of the signed-in user's visits with everything logged
 
 `points_awarded` at the top is the park check-in award. `total_points` adds the park award and every item on the visit.
 
-### `GET /me/score` (Sprint 3 change, Live once migration 002 is on Render)
+### `GET /me/score` (Sprint 3 change)
 
 Adds a breakdown. The existing fields keep their names, so the current app keeps working.
 
@@ -382,9 +382,9 @@ Adds a breakdown. The existing fields keep their names, so the current app keeps
 
 The leaderboard query on `user_scores` stays the same and ranks on the new `total_points`.
 
-## Leaderboard (Proposed, Sprint 4 enhancement)
+## Leaderboard (Live, Sprint 4 enhancement)
 
-Drafted Nov 30 for Sprint 4 planning. Owners: Adam (API), Godwin (Jest tests), Arlin (ranking database test) and Aruzhan (screen).
+Agreed at Sprint 4 planning (Dec 1). Owners: Adam (API), Godwin (Jest tests), Arlin (ranking database test) and Aruzhan (screen).
 
 The project plan's Leaderboards enhancement covers global, friends, and park or region rankings. Sprint 4 builds **global** and **by park**. Friends would need a friends feature first, so it's not in this sprint.
 
