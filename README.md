@@ -216,7 +216,7 @@ You'll need PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) at lea
 
 If external access needs an IP rule, allow only your IP and remove the rule when you're done. Keep credentials and backups out of the repo; backups can contain user data and password hashes.
 
-In PowerShell, enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
+**Windows (PowerShell):** Enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
 
 ```powershell
 $env:PGHOST = Read-Host 'Source host'
@@ -232,9 +232,28 @@ pg_restore --list "$backup" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Backup archive could not be read.' }
 ```
 
+**macOS (zsh):** In Terminal, enter the source details below. Pick a new filename in a private folder outside the repo, and don't put the password in a command or URL:
+
+```zsh
+read -r "PGHOST?Source host: "
+read -r "PGPORT?Source port: "
+read -r "PGUSER?Source user: "
+read -r "PGDATABASE?Source database: "
+export PGHOST PGPORT PGUSER PGDATABASE
+export PGSSLMODE=require
+read -r "backup?New backup file path outside the repository: "
+if [[ -e "$backup" ]]; then
+  print -u2 'Backup file already exists; choose a new path.'
+elif ! pg_dump --format=custom --no-owner --no-acl --no-password --file="$backup"; then
+  print -u2 'Backup failed; do not use the incomplete file.'
+elif ! pg_restore --list "$backup" >/dev/null; then
+  print -u2 'Backup archive could not be read.'
+fi
+```
+
 Before running these commands, set up authentication privately, such as with a protected [PostgreSQL password file](https://www.postgresql.org/docs/current/libpq-pgpass.html). `PGSSLMODE=require` encrypts the connection but doesn't verify the server's identity on its own; use `verify-full` with a trusted CA when available. Listing the archive checks that it can be read, but doesn't prove it can be restored.
 
-To check the backup, restore it into a **new, empty, isolated** database—not one with important data. Change the connection variables above to point to that test database, including the appropriate SSL setting, then run:
+To check the backup, restore it into a **new, empty, isolated** database—not one with important data. Change the connection variables for your shell to point to that test database, including the appropriate SSL setting, then run:
 
 ```powershell
 pg_restore --exit-on-error --no-owner --no-acl --no-password --dbname="$env:PGDATABASE" "$backup"
@@ -243,10 +262,26 @@ psql --no-password --dbname="$env:PGDATABASE" -c "SELECT count(*) FROM parks"
 if ($LASTEXITCODE -ne 0) { throw 'Restore verification query failed.' }
 ```
 
+On macOS, run:
+
+```zsh
+if ! pg_restore --exit-on-error --no-owner --no-acl --no-password --dbname="$PGDATABASE" "$backup"; then
+  print -u2 'Restore failed; inspect the error before continuing.'
+elif ! psql --no-password --dbname="$PGDATABASE" -c "SELECT count(*) FROM parks"; then
+  print -u2 'Restore verification query failed.'
+fi
+```
+
 Check the expected tables and data, and try a scoring query before relying on the backup. A dump only captures the database at the time it was made and doesn't include cluster-wide roles, so access and ownership need to be set up separately. When you're done, clear the connection variables and keep the backup private:
 
 ```powershell
 Remove-Item Env:\PGHOST, Env:\PGPORT, Env:\PGUSER, Env:\PGDATABASE, Env:\PGSSLMODE
+```
+
+On macOS, run:
+
+```zsh
+unset PGHOST PGPORT PGUSER PGDATABASE PGSSLMODE backup
 ```
 
 #### Login secret
